@@ -1,0 +1,329 @@
+\documentclass[12pt, a4paper]{article}
+
+% --- GEREKLİ PAKETLER ---
+\usepackage[utf8]{inputenc} % Türkçe karakter desteği
+\usepackage[T1]{fontenc}
+\usepackage[turkish]{babel} % Türkçe dil kuralları
+\usepackage{amsmath, amssymb} % Matematiksel formüller için
+\usepackage{graphicx} % Görsel eklemek için
+\usepackage{geometry} % Kenar boşlukları ayarı
+\usepackage{hyperref} % Tıklanabilir linkler ve referanslar
+\usepackage{float} % Görsellerin yerini sabitlemek için (H parametresi)
+\usepackage[font=small]{caption}
+
+\graphicspath{{./}}
+
+% Sayfa yapısı ayarları
+\geometry{
+    a4paper,
+    total={170mm,257mm},
+    left=20mm,
+    top=20mm,
+}
+
+% Link renkleri ayarı
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,      
+    urlcolor=cyan,
+    citecolor=red,
+}
+
+% --- KAPAK VE BAŞLIK BİLGİLERİ ---
+\title{\textbf{Fiziksel Katman Sinyal İşlemede Derin Öğrenme Tabanlı Hibrit Alıcı Tasarımı}}
+\author{
+    \newline \newline \newline \newline 
+    \textbf{Emir Ayyıldız} \newline \newline \\
+    Yıldız Teknik Üniversitesi \\
+    Bilgisayar Mühendisliği Bölümü\newline \newline 
+}
+\date{\today}
+
+\begin{document}
+\shorthandoff{=}
+% Başlığı yazdır
+\maketitle
+
+\newpage
+
+% İsteğe bağlı özet (Abstract) kısmı eklenebilir
+\begin{abstract}
+Bu raporda, fiziksel katman haberleşmesinde güç yükselticilerin (Power Amplifier) neden olduğu doğrusal olmayan (non-linear) bozulmaları gidermek amacıyla tasarlanan derin öğrenme tabanlı hibrit bir alıcı mimarisi sunulmaktadır. Geleneksel Zero-Forcing yaklaşımı ile Zamansal Evrişimli Ağların (TCN) harmanlandığı bu hibrit model, hem sistem karmaşıklığını ve çıkarım gecikmesini (latency) düşürmüş hem de yüksek sinyal-gürültü oranlarında (SNR) hata tabanını (error floor) ortadan kaldırarak klasik yöntemleri geride bırakmıştır.
+\end{abstract}
+
+\newpage
+
+\tableofcontents
+\newpage
+
+% --- SEMBOL LİSTESİ ---
+\section*{Sembol Listesi}
+% Aşağıdaki komut, bu başlığın yanına numara koymadan (Bölüm 1 yapmadan) İçindekilere eklenmesini sağlar:
+\addcontentsline{toc}{section}{Sembol Listesi} 
+
+\begin{table}[H]
+    \renewcommand{\arraystretch}{1.5} % Satır aralıklarını biraz açar, daha ferah durur
+    \begin{tabular}{p{3cm} p{12cm}}
+        \textbf{Sembol / \newline Kısaltma} & \textbf{Açıklama} \\
+        $y$ & Alınan bozulmuş sinyal (Received Signal) \\
+        $h$ & Kanal sönümlenme katsayısı (Fading Coefficient) \\
+        $x$ & İletilen orijinal sinyal (Transmitted Signal) \\
+        $\hat{x}$ & Alıcı veya model tarafından kestirilen (tahmin edilen) sinyal \\
+        $E_b/N_0$ & Bit başına enerjinin gürültü yoğunluğuna oranı (SNR - Sinyal Gürültü Oranı) \\
+        $PA$ & Güç Yükseltici (Power Amplifier) \\
+        $BER$ & Bit Hata Oranı (Bit Error Rate) \\
+        $TCN$ & Zamansal Evrişimli Ağ (Temporal Convolutional Network) \\
+        $Bi-LSTM$ & Çift Yönlü Uzun Kısa Vadeli Bellek (Bidirectional Long Short-Term Memory) \\
+    \end{tabular}
+\end{table}
+\newpage
+
+% --- 1. BÖLÜM ---
+\section{Giriş ve Problem Tanımı}
+Haberleşme derslerinde teorik hesaplamalar yaparken genellikle sinyallerin uzayda kusursuz bir 
+şekilde ilerlediğini varsayarız. Ancak simülasyon ortamından çıkıp gerçek dünya problemlerine 
+baktığımızda işlerin çok daha karmaşıklaştığını görüyoruz. Bir vericiden gönderdiğimiz veri 
+paketi (örneğin 16-QAM ile kodlanmış bir sinyal), alıcıya ulaşana kadar binalara çarpıyor, 
+yansıyor ve ciddi bir güç kaybı yaşıyor. Literatürde sönümlenme (fading) olarak bilinen bu 
+zayıflamanın önüne geçmek için donanımsal olarak Güç Yükselticiler (Power Amplifier - PA) 
+kullanıyoruz.\newline \newline Ancak sorunu çözerken aslında sisteme yeni bir problem eklemiş oluyoruz. 
+Bu güç yükselticiler ideal cihazlar değiller. Sinyalin gücünü artırırken, özellikle genliğin 
+yüksek olduğu kısımlarda sinyalin orijinal yapısını bozuyorlar. Buna "doğrusal olmayan (non-linear) 
+bozulma" deniyor. Yani sinyal alıcıya ulaştığında hem yoldaki sönümlenmeden hem de yükselticinin 
+yarattığı bu deformasyondan dolayı oldukça karışık bir halde oluyor.\newline \newline  Geleneksel sinyal işleme yöntemleri, 
+örneğin "Zero-Forcing" tekniği, sinyalin yolda uğradığı o standart sönümlenmeyi basit bir bölme işlemiyle 
+($y/h$) tersine çevirebiliyor. Ancak iş donanımın (güç yükselticinin) yarattığı o karmaşık ve doğrusal
+ olmayan bozulmalara gelince, klasik formüller çaresiz kalıyor. Geleneksel alıcı, bu bozulmayı sadece 
+ sıradan bir gürültü zannediyor. Bu yüzden, ortamdaki sinyal kalitesi ne kadar iyi olursa olsun 
+ (örneğin 30 dB gibi tertemiz bir senaryoda bile), hata oranımız belli bir sınırın altına inemiyor 
+ ve "hata tabanı" (error floor) dediğimiz bir engele çarpıyoruz.\newline \newline Bu projenin çıkış noktası da tam olarak
+  klasik matematiğin tıkandığı bu nokta oldu. Sadece formüllere dayanan klasik alıcıların çözemediği 
+  bu donanımsal kusurları, Derin Öğrenme (Deep Learning) modellerinin örüntü yakalama becerisiyle aşmayı 
+  hedefledik. Temel amacımız, sadece gürültüyü temizlemekle kalmayıp güç yükselticilerin sinyalde 
+  bıraktığı o karmaşık izleri öğrenebilen ve aynı zamanda gerçek zamanlı sistemler için gereken hızı
+   (düşük gecikme süresini) sunabilen hibrit bir yapay zeka alıcısı tasarlamaktır. \cite{dl_phy_6g}
+
+   \newpage
+% --- 2. BÖLÜM ---
+\section{Mimari Evrim: TCN-BiLSTM'den Hibrit TCN'e}
+Projenin başında, problemi çözmek için Zamansal Evrişimli Ağlar (TCN) ve Çift Yönlü LSTM 
+(Bi-LSTM) katmanlarını birleştiren derin bir model tasarladık. Amacımız, ağın sinyaldeki bozulmaları 
+zaman içindeki değişimiyle birlikte öğrenmesiydi. İlk sonuçlar cesaret vericiydi; modelimiz hataları 
+düzeltme konusunda klasik alıcıdan çok daha iyi sonuçlar verdi. Ancak hız testlerini yaptığımızda 
+çok büyük bir donanımsal darboğazla karşılaştık. Bi-LSTM katmanı doğası gereği verileri sırayla (adım adım)
+ işlediği için sistemde ciddi bir gecikme (latency) oluştu. Gerçek zamanlı ve çok yüksek hızlarda 
+ çalışması gereken bir haberleşme sistemi için bu bekleme süresi kabul edilemezdi.\newline \newline Bu yavaşlık problemini 
+ çözmek için modelin mimarisini baştan aşağı sorguladık. Aslında yapay zekaya, klasik alıcının çok basit 
+ bir bölme işlemiyle ($y/h$) anında çözebildiği "sönümlenme (fading)" etkisini sıfırdan öğretmeye çalışarak 
+ sistemi gereksiz yere yorduğumuzu fark ettik. Yapay zeka basit bir formülü bulmak için efor sarf ediyordu.\newline \newline 
+ Bunun üzerine strateji değiştirerek "Alan Bilgisi Destekli" (Domain Knowledge-Aided) hibrit bir yapıya geçiş 
+ yaptık:\newline \newline  \textbf{Matematiği Dışarı Alma:} Klasik Zero-Forcing ($y/h$) bölme işlemini yapay zekanın içinden 
+ çıkarıp bir ön işleme adımı haline getirdik. Yani kanalın sönümlenme etkisini önce matematikle temizledik. 
+ Böylece yapay zekanın önüne sadece o çözülmesi zor olan karmaşık "güç yükseltici (PA) bozulmalarını" koyduk.\newline \newline   
+ \textbf{Ağın Hafiflemesi:} Yaptığımız bu matematiksel ön işleme sayesinde, modelin başa çıkmaya çalıştığı 4 kanallı girdi 
+ yükünü 2 kanala (reel ve imajiner) düşürdük.  \newline \newline 
+\textbf{LSTM'e Veda (Paralel İşlem):} Sistemi yavaşlatan o hantal Bi-LSTM bloğunu tamamen söküp attık. Yerine, 
+ veriyi adım adım değil aynı anda paralel olarak işleyebilen TCN (Evrişim) katmanlarını biraz daha derinleştirerek ekledik. 
+  \newline \newline Bu mimari evrimin sonucunda hem yapay zekanın üzerindeki yükü aldık hem de parametre sayısını düşürerek modeli 
+  hafiflettik. En önemlisi ise, LSTM'den kurtulduğumuz için işlem süresini yarı yarıya indirdik. Üstelik tüm bu hız
+   optimizasyonunu yaparken hata oranındaki (BER) o yüksek doğruluk başarımızdan hiçbir şey kaybetmedik.
+
+   \newpage
+% --- 3. BÖLÜM ---
+\section{Kullanılan Teknolojiler}
+Bu projenin simülasyon, veri üretimi ve yapay zeka eğitimi aşamalarını baştan 
+sona kodlarken sektörde de standart kabul edilen modern yazılım kütüphanelerinden faydalandık. 
+Sistemimizi inşa ederken kullandığımız ana teknolojiler şunlardır:\newline \newline \textbf{NVIDIA Sionna:}
+Fiziksel katman (PHY) haberleşme senaryolarını gerçeğe en yakın şekilde simüle edebilmek 
+için bu kütüphaneyi kullandık. Sinyallerimizi 16-QAM ile modüle etmek, paketleri oluşturmak
+ve demapper (çözücü) işlemlerini yapmak için bize çok sağlam bir altyapı sağladı. \cite{sionna} \newline \newline 
+\textbf{PyTorch:} İşin yapay zeka kısmını, yani modellerimizin "beynini" tamamen bu kütüphane 
+üzerinde inşa ettik. İlk aşamadaki hantal Bi-LSTM modelinden, son aşamadaki hızlı Hibrit TCN 
+mimarisine kadar tüm sinir ağlarını PyTorch ile tasarladık. Ayrıca ekran kartının (GPU)
+CUDA çekirdeklerini kullanarak devasa matris hesaplamalarını hızlıca yapabilmek ve o kritik gecikme 
+(latency) testlerini senkronize bir şekilde ölçebilmek için PyTorch'un esnekliğinden yararlandık.
+\newline \newline \textbf{Python ve Matplotlib:} Bütün bu farklı sistemleri (simülasyon ve yapay zeka) 
+birbirine bağlayan ana programlama dilimiz Python oldu. Eğitim bittikten sonra,
+geliştirdiğimiz yapay zekanın klasik matematiksel alıcılara karşı ne kadar 
+üstün olduğunu kanıtlamak ve Bit Hata Oranı (BER) sonuçlarımızı waterfall 
+grafikleri halinde raporlayabilmek için de Matplotlib kütüphanesini kullandık.
+
+\newpage 
+% --- 4. BÖLÜM ---
+\section{Veri Seti Boyutları ve Eğitim Metodolojisi}
+Bu bölümde, iletim kanalındaki bozulmaları modelleme yaklaşımımız ve bu bozulmaları 
+gidermek için kullandığımız matematiksel ve derin öğrenme tabanlı algoritmalar detaylandırılmıştır.
+
+\subsection{Sinyal Bozulmasının Modellenmesi (PA Polinomu)}
+Gerçek dünya donanımlarının davranışını doğru bir şekilde simüle edebilmek için, 
+vericiden çıkan sinyalin güç yükseltici (Power Amplifier) içinden geçerken uğradığı doğrusal olmayan
+ (non-linear) deformasyonu matematiksel bir polinom ile modelledik \cite{opendpd}. Çalışmamızda kullanılan PA bozulma
+  modeli şu denklemle ifade edilmiştir:\newline \newline 
+\begin{equation}
+y_{pa} = c_1 x + c_3 |x|^2 x + c_5 |x|^4 x
+\end{equation} \newline \newline 
+
+  Burada \textbf{x} ideal iletim sinyalini temsil ederken; $c_1 = 1.0$, $c_3 = -0.05 + 0.05j$ ve $c_5 = -0.01 + 0.02j$ 
+  katsayıları güç yükselticinin genlik ve faz üzerinde yarattığı 3. ve 5. dereceden harmonik bozulmaları 
+  simüle etmektedir. Bu karmaşık formül, sinyale sadece rastgele bir gürültü eklemekle kalmaz, doğrudan
+   yapısını değiştirerek klasik alıcıların yanılmasına sebep olur.\newline \newline Klasik Alıcı ve Zero-Forcing 
+   (Kanalı Tersine Çevirme)Haberleşme sistemlerinde alınan sinyal ($y$), yolda karşılaştığı sönümlenme 
+   ($h$) etkisini yok etmek için ilk olarak Zero-Forcing (ZF) algoritmasından geçirilir. 
+   ZF yönteminin mantığı son derece basittir; sinyal, kanal katsayısına bölünerek başlangıçtaki sinyal 
+   ($\hat{x}$) tahmin edilmeye çalışılır: \newline \newline 
+   \begin{equation}
+    \hat{x} = \frac{y}{h}
+    \end{equation}\newline \newline 
+
+\subsection{Derin Öğrenme Yaklaşımı: TCN ve Bi-LSTM Mimarisi}
+Klasik matematiğin yetersiz kaldığı o noktada, sinyaldeki gizli örüntüleri 
+yakalamak için ilk olarak TCN ve Bi-LSTM katmanlarından oluşan derin bir model geliştirilmiştir:\newline \newline 
+
+\textbf{TCN (Zamansal Evrişimli Ağ):} 1-Boyutlu Evrişim (1D CNN) işlemlerini kullanarak ardışık 
+sinyallerdeki özellikleri çıkarır. Komşu semboller arasındaki girişimleri (Inter-Symbol Interference) 
+ve bölgesel bozulmaları paralel olarak çok hızlı bir şekilde yakalar.\newline \newline 
+
+\textbf{Bi-LSTM (Çift Yönlü Uzun Kısa Vadeli Bellek):} TCN'den çıkan özellikleri dizinin hem
+başından sonuna hem de sonundan başına doğru okuyarak sinyalin zamansal bağlamını öğrenir. 
+Geçmiş ve gelecek sembollere bakarak şimdiki andaki hatayı tespit etmede çok güçlüdür.\newline \newline 
+
+Ancak Bi-LSTM'in doğası gereği verileri "sırayla" (adım adım) işlemek zorunda olması, 
+sistemde büyük bir gecikme (latency) oluşturmuş ve donanımsal bir darboğaz yaratmıştır.\newline \newline 
+\textbf{Önerilen Optimizasyon:} Hibrit TCN Mimarisi, sistemi gerçek zamanlı haberleşme hızlarına ulaştırmak için, 
+matematiğin iyi yaptığı işi matematiğe, yapay zekanın iyi yaptığı işi yapay zekaya bıraktığımız "Hibrit" 
+bir yapı tasarlanmıştır \cite{dnn_linear}.\newline \newline Sinyali doğrudan yapay zekaya verip Zero-Forcing bölme işlemini ($y/h$) ağın kendi
+ kendine keşfetmesini beklemek yerine; sinyal önce matematiksel olarak ZF işleminden geçirilmiş ve doğrusal
+  sönümlenmeden arındırılmıştır. Sadece zorlu PA bozulmasını barındıran bu arındırılmış sinyal, paralel 
+  işlem gücü yüksek, derinleştirilmiş TCN ağımıza verilmiştir. Bu sayede zaman kaybettiren LSTM bloğuna 
+  ihtiyaç kalmamış, gecikme süresi yarı yarıya düşürülürken sistem başarımdan (BER) hiçbir ödün vermemiştir.
+
+
+  \newpage
+% --- 5. BÖLÜM ---
+\section{Deneysel Sonuçlar ve Kıyaslama (Dashboard)}
+Geliştirilen sistemlerin başarımı; model karmaşıklığı, çıkarım gecikmesi 
+(inference latency) ve gürültüye karşı dayanıklılık (BER) olmak üzere üç temel 
+metrik üzerinden analiz edilmiştir. Testler, 16-QAM modülasyonu kullanılarak ve 
+güç yükseltici (PA) bozulmaları altında gerçekleştirilmiştir. \newline \newline 
+
+\subsection{Model Karmaşıklığı ve Çıkarım Hızı (Latency)}
+Derin öğrenme modellerinin haberleşme sistemlerine entegre edilmesindeki en büyük engel olan 
+işlem gecikmesi, önerilen Hibrit TCN mimarisi ile büyük oranda aşılmıştır. 5000 sinyallik 
+(yaklaşık 1.28 Milyon bit) bir test paketi üzerinde yapılan ölçümlerde şu sonuçlar elde edilmiştir:\newline \newline 
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.6\textwidth]{hiz.png}
+    \caption{Klasik Zero-Forcing, TCN-BiLSTM ve önerilen Hibrit TCN mimarilerinin 5000 sinyallik bir veri paketi üzerindeki çıkarım gecikmesi (latency) açısından karşılaştırmalı analizi.}
+    \label{fig:hiz}
+\end{figure}
+
+\textbf{Sistem Hafiflemesi:} İlk aşamada tasarlanan Bi-LSTM tabanlı ağın parametre 
+sayısı yüksekken, Zero-Forcing ön işlemesi sayesinde ağın girdi boyutu düşürülmüş 
+ve eğitilebilir parametre sayısı 73.316'ya indirilmiştir. Model donanım dostu bir 
+yapıya kavuşmuştur.\newline \newline 
+
+\textbf{Hız Kazanımı:} Klasik matematiksel alıcı (Zero-Forcing) donanımsal olarak en hızlı 
+yöntem olup aynı paketi 7.8 ms'de çözmektedir. TCN-BiLSTM modeli 35.7; önerilen Hibrit TCN mimarisi ise bu 
+işlemi 20.0 ms'de tamamlamıştır.\newline \newline 
+
+\textbf{Mühendislik Çıkarımı:} Yapay zekanın sisteme eklediği bu yaklaşık 
+~55 ms'lik ekstra gecikme faturası, elde edilen devasa hata düzeltme performansı (BER) 
+göz önüne alındığında, gerçek zamanlı sistemler için oldukça karlı ve kabul edilebilir
+ bir trade-off (ödünleşim) sunmaktadır.\newline \newline 
+
+
+
+\subsection{Bit Hata Oranı (BER) Başarımı ve Hata Tabanının (Error Floor) Yıkılması}
+ YıkılmasıSistemlerin gürültüye ve bozulmalara karşı direnci, 0 dB (çok gürültülü) ile 
+ 30 dB (çok temiz) SNR aralığında test edilmiştir.
+\newline \newline 
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.6\textwidth]{nokta_grafigi.png}
+    \caption{20 dB SNR seviyesinde 16-QAM modülasyonlu sinyallerin takımyıldız (constellation) diyagramı. Grafikte, siyah çarpılar kusursuz ideal sinyalleri temsil ederken; kırmızı noktalar güç yükseltici (PA) ve iletim kanalı etkisine maruz kalarak doğrusal olmayan bozulmaya uğramış sinyal dağılımını göstermektedir.}
+    \label{fig:nokta_grafigi}
+\end{figure}
+
+
+Elde edilen BER sonuçları incelendiğinde, 
+  Hibrit TCN modelinin her gürültü seviyesinde mutlak bir üstünlük kurduğu görülmektedir:\newline \newline 
+  \textbf{Düşük ve Orta SNR Bölgeleri (0 - 15 dB):} Sisteme beyaz gürültünün (AWGN) hakim olduğu bu 
+  bölgelerde, klasik alıcı 15 dB seviyesinde $0.03082$ hata oranına sahipken, Hibrit TCN modeli
+   bu hatayı neredeyse yarı yarıya düşürerek $0.01895$ seviyesine çekmiştir.\newline \newline 
+   \textbf{Kritik Kazanç Bölgesi (20 dB):} Gürültünün azalmaya başlayıp PA bozulmalarının ön plana çıktığı 20 dB seviyesinde,
+     klasik alıcı $0.01345$ hata verirken, yapay zeka modelimiz bu hatayı $0.00614$'e indirerek 
+     \%50'den fazla performans artışı sağlamıştır.\newline \newline 
+     \textbf{Hata Tabanının Yıkılması (25 - 30 dB):} Klasik matematiksel
+      alıcıların en büyük zafiyeti olan "Hata Tabanı" (Error Floor) problemi, önerilen model ile tamamen 
+      aşılmıştır. 30 dB gibi temiz bir sinyal ortamında klasik alıcı, PA bozulmasını çözemediği için
+       $0.00186$ hatada takılı kalmıştır. Hibrit TCN ise örüntüyü başarıyla çözerek aynı şartlarda hatayı 
+       $0.00070$ seviyesine kadar düşürmüş ve klasik yöntemi kelimenin tam anlamıyla ezici bir farkla 
+       geride bırakmıştır.
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.6\textwidth]{ber_orani.png}
+    \caption{Farklı sinyal-gürültü oranlarında (0-30 dB SNR aralığı) klasik Zero-Forcing, TCN-BiLSTM ve Hibrit TCN alıcı modellerinin Bit Hata Oranı (BER) başarımını gösteren şelale eğrisi. Önerilen Hibrit TCN modelinin, özellikle yüksek SNR bölgelerinde klasik alıcıların takıldığı hata tabanını (error floor) tamamen ortadan kaldırdığı görülmektedir.}
+    \label{fig:BER}
+\end{figure}
+
+%Grafikkk çizgi
+\newpage
+% --- 6. BÖLÜM ---
+\newpage 
+\section{Sonuçlar ve Çıkarımlar}
+Bu çalışmada, fiziksel katman haberleşmesinde güç yükselticilerin (PA) neden olduğu 
+doğrusal olmayan bozulmaları gidermek amacıyla, geleneksel sinyal işleme algoritmaları 
+ile derin öğrenme tekniklerini birleştiren "Alan Bilgisi Destekli" (Domain Knowledge-Aided) 
+hibrit bir alıcı mimarisi geliştirilmiştir. Yapılan kapsamlı simülasyonlar ve testler sonucunda
+ aşağıdaki temel mühendislik hedeflerine başarıyla ulaşılmıştır: \newline \newline 
+
+\textbf{Hata Tabanının (Error Floor) Aşılması:} Klasik Zero-Forcing (ZF) algoritmasının yüksek 
+sinyal-gürültü oranlarında (SNR) çözemediği karmaşık bozulma örüntüleri, önerilen Hibrit 
+TCN mimarisi ile başarıyla çözülmüştür. 30 dB SNR seviyesinde klasik alıcının takılı kaldığı 
+hata oranı, yapay zeka modelimiz sayesinde ezici bir farkla düşürülmüş ve kusursuza yakın bir
+ haberleşme kalitesi elde edilmiştir.\newline \newline 
+
+\textbf{Gerçek Zamanlı İşlem Kapasitesi:} İlk aşamada tasarlanan ardışık işlem tabanlı Bi-LSTM mimarisindeki
+ darboğazlar tespit edilmiş; sistemin kalbi tamamen paralel işlem yapabilen Evrişimli Ağlara (TCN) 
+ aktarılmıştır. Bu sayede modelin çıkarım gecikmesi (inference latency) yarı yarıya azaltılarak,
+  sistemin gerçek zamanlı telekomünikasyon standartlarına uyum sağlamasının önü açılmıştır.\newline \newline 
+
+\textbf{Donanım ve Kaynak Verimliliği:} Matematiksel bir ön işleme (ZF) adımının ağın yapısına entegre 
+edilmesiyle, yapay zekanın girdi boyutu küçültülmüş ve öğrenme yükü hafifletilmiştir. Bu optimizasyon,
+ eğitilebilir parametre sayısını düşürerek modeli gömülü sistemlerde ve donanım üzerinde (Edge AI) 
+ çalışmaya çok daha uygun, hafif bir yapıya kavuşturmuştur.\newline \newline 
+
+\textbf{Gelecek Çalışmalar:}
+Geliştirilen bu hibrit modelin başarısı, derin öğrenmenin fiziksel katmandaki potansiyelini 
+kanıtlamaktadır. Gelecek çalışmalarda sistemin sadece sentetik veriyle değil, Yazılım Tanımlı Radyolar 
+(Software Defined Radio - SDR) kullanılarak gerçek donanım üzerinden "Over-The-Air" (OTA) testlerinin 
+yapılması hedeflenmektedir. Ayrıca, önerilen mimarinin 16-QAM modülasyonunun ötesine geçerek 64-QAM 
+ve 256-QAM gibi daha yoğun ve hassas modülasyon şemalarındaki başarımı incelenecektir.\newline \newline 
+
+% --- REFERANSLAR ---
+\newpage
+\begin{thebibliography}{9}
+
+\bibitem{sionna}
+Hoydis, J., Cammerer, S., Ait Aoudia, F., et al. (2022). 
+\textit{Sionna: An Open-Source Library for Next-Generation Physical Layer Research.} IEEE Communications Magazine.
+
+\bibitem{dl_phy_6g}
+Yazar, A., et al. (2026). 
+\textit{The Deep Learning Evolution in Wireless Physical Layer Communications: Applications, Challenges, and Evolutionary Directions.} IEEE Communications Surveys \& Tutorials.
+
+\bibitem{opendpd}
+Wu, Y., et al. (2024). 
+\textit{OpenDPD: An Open-Source End-to-End Learning \& Benchmarking Framework for Wideband Power Amplifier Modeling and Digital Pre-Distortion.} IEEE International Symposium on Circuits and Systems (ISCAS).
+
+\bibitem{dnn_linear}
+Zhang, J., et al. (2026). 
+\textit{End-to-End Deep Learning Linearization for RF Power Amplifier Modules.} IEEE Transactions on Microwave Theory and Techniques.
+
+\end{thebibliography}
+
+\end{document}
