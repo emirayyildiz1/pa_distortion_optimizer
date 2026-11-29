@@ -1,4 +1,22 @@
+# Python ortamı
 .venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Editör
+.vscode/
+.idea/
+
+# Model ağırlıkları ve deney çıktıları (git'e girmez)
+*.pth
+*.pt
+checkpoints/
+results/
+legacy/weights/
+
+# LaTeX artıkları
 *.aux
 *.fdb_latexmk
 *.fls
@@ -6,3 +24,8 @@
 *.out
 *.synctex.gz
 *.toc
+*.bbl
+*.blg
+
+# Colab / Jupyter
+.ipynb_checkpoints/

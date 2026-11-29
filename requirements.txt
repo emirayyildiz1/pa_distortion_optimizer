@@ -1,0 +1,9 @@
+# Bu sürümler geliştirme ortamında (Windows, Python 3.11.9, CPU) kurulu ve test edilmiş sürümlerdir.
+# Colab'da torch zaten CUDA'lı kurulu gelir; orada requirements-colab.txt kullanın.
+torch==2.15.0
+sionna-no-rt==2.2.0
+numpy==2.4.6
+matplotlib==3.11.2
+pyyaml==6.0.4
+pandas==3.1.1
+pytest==9.2.0

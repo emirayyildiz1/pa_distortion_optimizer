@@ -1,0 +1,5 @@
+# Colab: torch'u yeniden kurmamak için torch hariç bağımlılıklar.
+sionna-no-rt==2.2.0
+pyyaml==6.0.4
+pandas
+pytest
