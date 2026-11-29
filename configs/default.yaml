@@ -1,0 +1,46 @@
+# pa_distortion_optimizer — varsayılan deney yapılandırması
+# Tüm sabitler burada tanımlanır; scriptler bu dosyayı okur.
+
+seed: 42                      # genel seed (eğitim verisi, init)
+
+system:
+  num_bits_per_symbol: 4      # 16-QAM
+  num_symbols: 64             # paket başına sembol
+  coderate: 1.0               # kodlamasız
+
+pa:
+  model: memoryless_poly      # şimdilik tek model: c1*x + c3*|x|^2*x + c5*|x|^4*x
+  # Karmaşık katsayılar [gerçel, sanal]
+  coeffs:
+    c1: [1.0, 0.0]
+    c3: [-0.05, 0.05]
+    c5: [-0.01, 0.02]
+  # false: orijinal projedeki gibi PA çıkışı normalize edilmez
+  # (ortalama çıkış gücü ~0.85 -> etkin SNR eksen değerinden ~0.7 dB düşük).
+  normalize_output_power: false
+
+channel:
+  type: rayleigh_block        # paket başına tek h ~ CN(0,1)
+  perfect_csi: true           # alıcıya h hatasız verilir
+
+eval:
+  ebno_db: [0, 5, 10, 15, 20, 25, 30]
+  num_symbols_per_snr: 2000000   # >= 2M sembol / SNR (kabul kriteri)
+  chunk_packets: 8192            # bellek için parça boyutu (paket)
+  test_seed: 20251               # test seti seed'i (eğitim/validasyondan farklı)
+
+train:
+  ebno_range: [0.0, 30.0]     # her pakette uniform örneklenir
+  batch_size: 1024            # paket
+  epochs: 60
+  steps_per_epoch: 200
+  lr: 0.001
+  weight_decay: 0.0
+  scheduler: cosine           # cosine | plateau | none
+  val_packets: 20000          # sabit validasyon seti boyutu
+  val_seed: 777               # sabit validasyon seti seed'i
+
+latency:
+  warmup: 20
+  repeats: 200
+  batch_sizes: [1, 5000]
