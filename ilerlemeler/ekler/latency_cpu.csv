@@ -1,0 +1,13 @@
+device,device_name,threads,batch,receiver,num_parameters,weights,mean_ms,std_ms,median_ms,min_ms,max_ms,repeats,us_per_packet,packets_per_s
+cpu,"Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",14,1,zf_standard,0,-,0.6619,0.2463,0.7462,0.2394,1.5294,200,661.852,1510.9
+cpu,"Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",14,1,zf_pa_aware_ml,0,-,0.0868,0.0329,0.0789,0.0396,0.2307,200,86.844,11514.8
+cpu,"Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",14,1,zf_pa_aware_app,0,-,0.5999,0.2524,0.7394,0.2052,1.0881,200,599.927,1666.9
+cpu,"Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",14,1,cnn_bilstm,78244,random,1.4815,0.4263,1.5879,0.7434,3.2195,200,1481.481,675.0
+cpu,"Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",14,1,cnn1d,73316,random,0.5640,0.0952,0.5578,0.3078,0.9392,200,563.985,1773.1
+cpu,"Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",14,1,symbol_mlp,4612,random,0.2973,0.0541,0.2923,0.2011,0.6635,200,297.332,3363.2
+cpu,"Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",14,5000,zf_standard,0,-,142.8752,3.5918,142.3389,135.4979,154.4733,200,28.575,34995.6
+cpu,"Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",14,5000,zf_pa_aware_ml,0,-,14.0765,1.8916,13.5782,12.7280,27.3280,200,2.815,355202.3
+cpu,"Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",14,5000,zf_pa_aware_app,0,-,200.9741,33.5250,211.0815,142.0821,281.1528,200,40.195,24878.8
+cpu,"Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",14,5000,cnn_bilstm,78244,random,561.6258,67.6271,550.0466,466.5463,844.0361,200,112.325,8902.7
+cpu,"Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",14,5000,cnn1d,73316,random,273.0043,11.4269,271.6193,246.4463,318.3820,200,54.601,18314.7
+cpu,"Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",14,5000,symbol_mlp,4612,random,70.0522,10.2507,65.2610,58.5142,107.7039,200,14.010,71375.4
