@@ -98,3 +98,29 @@ def generate_batch(cfg: Config, batch_size: int, ebno_db: EbNoSpec, generator: t
         n = y - noise_free  # aynı gürültü gerçekleşmesi
         y_nopa = h * x + n
     return Batch(bits=bits, x=x, x_pa=x_pa, h=h, no=no, ebno_db=ebno, y=y, y_nopa=y_nopa)
+
+
+def snr_seed(base_seed: int, ebno_db: float) -> int:
+    """Her SNR noktası için bağımsız ama tekrarlanabilir test seed'i.
+
+    SNR listesi değişse bile belirli bir (base_seed, ebno_db) çifti hep aynı test setini verir.
+    """
+    return int(base_seed) * 10007 + int(round(float(ebno_db) * 100))
+
+
+def iterate_test_chunks(cfg: Config, ebno_db: float, num_packets: int, chunk_packets: int, base_seed: int,
+                        device=None, with_nopa: bool = True):
+    """Bir SNR noktasının sabit test setini parça parça üretir (tüm alıcılar aynı parçaları görür).
+
+    Veri her zaman CPU generator'ı ile üretilip sonra `device`'a taşınır: CPU ve CUDA RNG akışları
+    farklı olduğundan, böylece test seti çalışılan cihazdan bağımsız olarak birebir aynı kalır.
+    """
+    device = torch.device(device) if device is not None else torch.device("cpu")
+    from .utils import make_generator
+
+    g = make_generator(snr_seed(base_seed, ebno_db), "cpu")
+    done = 0
+    while done < num_packets:
+        b = min(chunk_packets, num_packets - done)
+        yield generate_batch(cfg, b, float(ebno_db), generator=g, with_nopa=with_nopa).to(device)
+        done += b
